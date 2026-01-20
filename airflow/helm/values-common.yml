@@ -1,0 +1,14 @@
+executor: KubernetesExecutor
+
+images:
+  airflow:
+    repository: REGION-docker.pkg.dev/PROJECT/airflow/airflow-spark
+    tag: stable
+
+dags:
+  gitSync:
+    enabled: false
+
+logs:
+  remoteLogging: true
+  remoteBaseLogFolder: gs://PROJECT-airflow-logs/logs

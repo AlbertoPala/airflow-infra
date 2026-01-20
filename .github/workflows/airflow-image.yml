@@ -1,0 +1,70 @@
+name: Build Airflow Image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - airflow/image/**
+      - scripts/build_image.sh
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente a construir"
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prod
+
+env:
+  REGION: us-central1
+
+jobs:
+  build:
+    name: Build & Push Airflow Image
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write   # requerido para Workload Identity
+
+    steps:
+      # ----------------------------
+      # Checkout
+      # ----------------------------
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # ----------------------------
+      # Auth GCP (Workload Identity)
+      # ----------------------------
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_CI_SA }}
+
+      # ----------------------------
+      # Setup gcloud
+      # ----------------------------
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      # ----------------------------
+      # Docker auth
+      # ----------------------------
+      - name: Configure Docker
+        run: |
+          gcloud auth configure-docker $REGION-docker.pkg.dev --quiet
+
+      # ----------------------------
+      # Build image
+      # ----------------------------
+      - name: Build & push image
+        env:
+          ENVIRONMENT: ${{ github.event.inputs.environment || 'dev' }}
+        run: |
+          chmod +x scripts/build_image.sh
+          scripts/build_image.sh "$ENVIRONMENT"

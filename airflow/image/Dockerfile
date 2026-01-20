@@ -1,0 +1,18 @@
+FROM apache/airflow:2.8.4-python3.11
+
+USER root
+RUN apt-get update && apt-get install -y openjdk-17-jdk procps curl
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+
+ENV SPARK_VERSION=3.5.0
+ENV HADOOP_VERSION=3
+
+RUN curl -L https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}.tgz \
+ | tar -xz -C /opt && \
+ ln -s /opt/spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION} /opt/spark
+
+ENV SPARK_HOME=/opt/spark
+ENV PATH=$PATH:$SPARK_HOME/bin
+
+USER airflow
+RUN pip install pyspark google-cloud-storage

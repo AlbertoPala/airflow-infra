@@ -1,0 +1,78 @@
+name: Terraform DEV
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - terraform/**
+  push:
+    branches: [main]
+    paths:
+      - terraform/**
+  workflow_dispatch:
+
+env:
+  PROJECT_ID: airflow-dev-123
+  REGION: us-central1
+  TF_VERSION: 1.6.6
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    defaults:
+      run:
+        working-directory: terraform/envs/dev
+
+    steps:
+      # ----------------------------
+      # Checkout
+      # ----------------------------
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # ----------------------------
+      # Auth GCP (WIF)
+      # ----------------------------
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER_DEV }}
+          service_account: ${{ secrets.GCP_CI_SA_DEV }}
+
+      # ----------------------------
+      # Terraform
+      # ----------------------------
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      # ----------------------------
+      # Init
+      # ----------------------------
+      - name: Terraform Init
+        run: terraform init
+
+      # ----------------------------
+      # Validate
+      # ----------------------------
+      - name: Terraform Validate
+        run: terraform validate
+
+      # ----------------------------
+      # Plan
+      # ----------------------------
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+
+      # ----------------------------
+      # Apply (solo push a main)
+      # ----------------------------
+      - name: Terraform Apply
+        if: github.event_name == 'push'
+        run: terraform apply -auto-approve tfplan
